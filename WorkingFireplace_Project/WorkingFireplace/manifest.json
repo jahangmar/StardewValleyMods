@@ -1,11 +1,12 @@
 ﻿{
-  "Name": "WorkingFireplace",
-  "Author": "jahangmar",
-  "Version": "1.5.3",
-  "Description": "The fireplace consumes wood and sleeping in your cold house drains energy",
-  "UniqueID": "jahangmar.WorkingFireplace",
-  "MinimumApiVersion": "3.0.0",
-  "EntryDll": "WorkingFireplace.dll",
-  "Dependencies": [],
-  "UpdateKeys": ["Nexus:3654"]
+    "Name": "WorkingFireplace",
+    "Author": "jahangmar",
+    "Version": "1.5.4-unofficial.3-Sparky56p",
+    "Description": "The fireplace consumes wood and sleeping in your cold house drains energy",
+    "UniqueID": "jahangmar.WorkingFireplace",
+    "MinimumApiVersion": "4.1.9",
+    "MinimumGameVersion": "1.6.14",
+    "EntryDll": "WorkingFireplace.dll",
+    "Dependencies": [],
+    "UpdateKeys": [ "Github.com/Sparky56p/StardewValleyMods", "Nexus:3654" ]
 }
