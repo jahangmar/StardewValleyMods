@@ -23,6 +23,8 @@ using StardewValley.Characters;
 using StardewValley.Objects;
 using StardewValley.Projectiles;
 using StardewValley.Locations;
+using GenericModConfigMenu;
+using StardewModdingAPI.Utilities; // KeybindList
 
 using static PetInteraction.PetBehavior;
 using StardewValley.Tools;
@@ -41,9 +43,9 @@ namespace PetInteraction
 
         private bool TempRemovedTrashPet = false;
 
-        public static int PetBehaviour = -1;
+        public static string PetBehaviour = "Walk";
 
-        public static readonly Pet TempPet = new Cat()
+        public static readonly Pet TempPet = new Pet()
         {
             Name = "PetInteractionTempCat",
             displayName = "TempCatDisplay",
@@ -93,7 +95,7 @@ namespace PetInteraction
 
         void AddPet(string arg1, string[] arg2)
         {
-            Game1.getFarm().characters.Add(new Dog() { Name = "Name", displayName = "displayName" });
+            Game1.getFarm().characters.Add(new Pet() { Name = "Name", displayName = "displayName" });
         }
 
 
@@ -191,9 +193,61 @@ namespace PetInteraction
             //make sure the TestPet was removed
             RemoveTempPetFromFarm();
             //make sure your pet is at the farmhouse
-            if (GetPet() != null && !(Game1.getFarm().characters.Contains(pet) && !(Game1.getLocationFromName(Game1.player.homeLocation).characters.Contains(pet))))
+            if (GetPet() != null && !(Game1.getFarm().characters.Contains(pet) && !(Game1.getLocationFromName(Game1.player.homeLocation.Value).characters.Contains(pet))))
             {
                 WarpPetToFarmhouse(Game1.player);
+            }
+        }
+
+        private bool configMenuRegistered;
+        void registerMenu()
+        {
+            if (this.configMenuRegistered)
+                return;
+            this.configMenuRegistered = true;
+
+            var configMenu = this.Helper.ModRegistry.GetApi<IGenericModConfigMenuApi>("spacechase0.GenericModConfigMenu");
+            if (configMenu != null)
+            {
+                configMenu.Register(
+                    mod: this.ModManifest,
+                    reset: () => ModEntry.config = new Config(),
+                    save: () => this.Helper.WriteConfig(ModEntry.config)
+                );
+                configMenu.AddKeybindList(
+                    mod: this.ModManifest,
+                    name: () => Helper.Translation.Get("config.follow_key.name"),
+                    tooltip: () => Helper.Translation.Get("config.follow_key.tooltip"),
+                    getValue: () => ModEntry.config.follow_key,
+                    setValue: (KeybindList value) => ModEntry.config.follow_key = value
+                );
+
+                // string[] knownLocations = new string[] {"Farm", "FarmHouse", "FarmCave", "Town", "JoshHouse", "HaleyHouse", "SamHouse", "Blacksmith", "ManorHouse", "SeedShop", "Saloon", "Trailer", "Hospital", "HarveyRoom", "Beach", "BeachNightMarket", "ElliottHouse", "Mountain", "ScienceHouse", "SebastianRoom", "Tent", "Forest", "WizardHouse", "AnimalShop", "LeahHouse", "BusStop", "Mine", "Sewer", "BugLand", "Desert", "Club", "SandyHouse", "ArchaeologyHouse", "WizardHouseBasement", "AdventureGuild", "Woods", "Railroad", "WitchSwamp", "WitchHut", "WitchWarpCave", "Summit", "FishShop", "BathHouse_Entry", "BathHouse_MensLocker", "BathHouse_WomensLocker", "BathHouse_Pool", "CommunityCenter", "JojaMart", "Greenhouse", "SkullCave", "Backwoods", "Tunnel", "Trailer_Big", "Cellar", "MermaidHouse", "Submarine", "AbandonedJojaMart", "MovieTheater", "Sunroom", "BoatTunnel", "IslandSouth", "IslandSouthEast", "IslandSouthEastCave", "IslandEast", "IslandWest", "IslandNorth", "IslandHut", "IslandWestCave1", "IslandNorthCave1", "IslandFieldOffice", "IslandFarmHouse", "CaptainRoom", "IslandShrine", "IslandFarmCave", "Caldera", "LeoTreeHouse", "QiNutRoom", "MasteryCave", "DesertFestival", "LewisBasement"};
+                string[] knownLocations = new string[] {"Farm", "Town", "Beach", "BeachNightMarket", "Mountain", "Forest", "BusStop", "Desert", "Woods", "Railroad", "Summit", "Backwoods", "IslandSouth", "IslandSouthEast", "IslandEast", "IslandWest", "IslandNorth", "IslandShrine", "DesertFestival"}; // where is good for this?
+                List<GameLocation> NotKnownLocations = new List<GameLocation>();
+                foreach (GameLocation location in Game1.locations)
+                {
+                    if (!location.IsOutdoors) continue;
+                    if (knownLocations.Any(baseName => location.Name.StartsWith(baseName))) continue;
+                    // This mod handles the base game locations. The setting is for non-base locations, e.g. added by mods.
+                    NotKnownLocations.Add(location);
+                }
+                if (NotKnownLocations.Count > 0)
+                {
+                    configMenu.AddSubHeader(
+                        mod: this.ModManifest,
+                        text: () => Helper.Translation.Get("config.safe_mod_locations.header")
+                    );
+                    foreach (GameLocation location in NotKnownLocations)
+                    {
+                        configMenu.AddBoolOption(
+                            mod: this.ModManifest,
+                            name: () => location.DisplayName,
+                            getValue: () => ModEntry.config.getLocationSafe(location.Name),
+                            setValue: (bool value) => ModEntry.config.setLocationSafe(location.Name, value)
+                        );
+                    }
+                }
             }
         }
 
@@ -207,6 +261,7 @@ namespace PetInteraction
             pet = null;
             SafeState();
             PathFinder.ResetCachedTiles();
+            this.registerMenu(); // not in GameLaunched because it needs the location list to be loaded
         }
 
         void GameLoop_DayStarted(object sender, StardewModdingAPI.Events.DayStartedEventArgs e)
@@ -220,7 +275,7 @@ namespace PetInteraction
             if (CheckMultiplayer())
                 return;
 
-            if (GetPet() != null && !(Game1.getFarm().characters.Contains(pet) && !(Game1.getLocationFromName(Game1.player.homeLocation).characters.Contains(pet))))
+            if (GetPet() != null && !(Game1.getFarm().characters.Contains(pet) && !(Game1.getLocationFromName(Game1.player.homeLocation.Value).characters.Contains(pet))))
             {
                 pet.warpToFarmHouse(Game1.player);
             }
@@ -258,6 +313,20 @@ namespace PetInteraction
         {
             if (!CanUpdatePet())
                 return;
+
+            if (config.follow_key != KeybindList.Parse("None"))
+            {
+                if (config.follow_key.JustPressed())
+                {
+                    TogglePetFollowing();
+                    Helper.Input.Suppress(e.Button);
+                    return;
+                }
+
+                // Leave the normal pet interaction untouched when a separate follow key is configured.
+                if (e.Button.IsActionButton())
+                    return;
+            }
 
             Vector2 grabTile = e.Cursor.GrabTile;
             Vector2 tile = e.Cursor.Tile;
@@ -390,7 +459,7 @@ namespace PetInteraction
                 {
                     Throw(Game1.player.ActiveObject, e.Cursor.Tile);
                 }
-                else if (Game1.player.CurrentTool is Tool tool && tool != null && PetClicked(pet) && !Game1.player.usingTool)
+                else if (Game1.player.CurrentTool is Tool tool && tool != null && PetClicked(pet) && !Game1.player.UsingTool)
                 {
                     if (tool is Hoe || tool is Axe || tool is Pickaxe || tool is WateringCan)
                     {
@@ -398,6 +467,74 @@ namespace PetInteraction
                     }
                 }
 
+            }
+        }
+
+        private void TogglePetFollowing()
+        {
+            // not vanilla i.e. following: set to not following
+            if (petState != PetState.Vanilla)
+            {
+                if (pet == null || pet.currentLocation.Name != Game1.player.currentLocation.Name)
+                    return; // no pet not currently present near the player: ignore action
+
+                SetState(PetState.Vanilla);
+                Jump();
+                if (pet.currentLocation is not Farm && pet.currentLocation is not FarmHouse)
+                {
+                    DelayedAction.functionAfterDelay(delegate {
+                        // PetInteraction style
+                        // WarpPetToFarm();
+                        // pet.position.X -= 64f;
+
+                        // TrackingPet style
+                        Farm farmLocation = Game1.getFarm();
+                        Microsoft.Xna.Framework.Point? targetTile = pet.GetPetBowl()?.GetPetSpot();
+                        if (targetTile == null)
+                        {
+                            targetTile = farmLocation.GetMainFarmHouseEntry();
+                            // or GetMainMailboxPosition?
+                        }
+
+                        for (int i = 0; i < 8; i++)
+                        {
+                            Point petTile = pet.TilePoint;
+                            Game1.Multiplayer.broadcastSprites(pet.currentLocation, new TemporaryAnimatedSprite(10, new Vector2(petTile.X + StardewValley.Utility.RandomFloat(-1f, 1f), petTile.Y + StardewValley.Utility.RandomFloat(-1f, 0f)) * 64f, Color.White, 8, flipped: false, 50f)
+                            {
+                                layerDepth = 1f,
+                                motion = new Vector2(StardewValley.Utility.RandomFloat(-0.5f, 0.5f), StardewValley.Utility.RandomFloat(-0.5f, 0.5f))
+                            });
+                        }
+
+                        // teleport the pet back
+                        Game1.warpCharacter(pet, farmLocation, new Vector2(targetTile.Value.X, targetTile.Value.Y));
+                    }, 1000);
+                }
+                return;
+            }
+
+            // else: not following, set to following
+            Pet nearestPet = null;
+            // double nearestDistance = double.MaxValue;
+            double nearestDistance = 5; // ignores pets that are too far away (measured in tiles)
+            foreach (Character c in Game1.currentLocation.characters)
+            {
+                if (c is Pet p && !IsTempPet(p) && p.currentLocation == Game1.currentLocation)
+                {
+                    double distance = Utility.distance(p.Tile.X, Game1.player.Tile.X, p.Tile.Y, Game1.player.Tile.Y);
+                    if (distance < nearestDistance)
+                    {
+                        nearestDistance = distance;
+                        nearestPet = p;
+                    }
+                }
+            }
+
+            if (nearestPet != null)
+            {
+                SetPet(nearestPet);
+                SetState(PetState.Waiting);
+                Jump();
             }
         }
 
@@ -426,7 +563,7 @@ namespace PetInteraction
                     if (PlayerPetDistance() > catch_up_distance && Game1.currentLocation == pet.currentLocation)// && (CurrentPath == null || CurrentPath.Count == 0))
                     {
                         var oldpath = CurrentPath;
-                        var path = PathFinder.CalculatePath(pet, new Vector2(Game1.player.getTileX(), Game1.player.getTileY()));//TODO use player.Position instead?
+                        var path = PathFinder.CalculatePath(pet, new Vector2(Game1.player.Tile.X, Game1.player.Tile.Y));
                         CurrentPath = path;
 
                         if (CurrentPath.Count > 0)
@@ -498,7 +635,7 @@ namespace PetInteraction
             //if (pet.FacingDirection != PetBehaviorFacingDir)
             //    Monitor.Log("Game changed FacingDirection: " + PetBehaviorFacingDir + " -> " + GetPet().FacingDirection);
 
-            if (TempRemovedTrashPet && GetPet() != null && !Game1.currentLocation.characters.Contains(pet))
+            if (TempRemovedTrashPet && GetPet() != null && !Game1.currentLocation.characters.Contains(GetPet()))
             {
                 Game1.currentLocation.characters.Add(pet);
                 TempRemovedTrashPet = false;
@@ -518,8 +655,8 @@ namespace PetInteraction
                         CatchUp(FacingDirectionBeforeUpdate);
                     }
 
-                    if (petState == PetState.Fetching && CurrentPath.Count == 4 && GetPet() is Cat cat)
-                        cat.leap(null);
+                    if (petState == PetState.Fetching && CurrentPath.Count == 4 && GetPet().petType.Value == "Cat")
+                        GetPet().jump();
 
                     int check_distance = petState == PetState.CatchingUp || petState == PetState.Retrieve ? 4 : 6;
 
@@ -650,10 +787,9 @@ namespace PetInteraction
                     tryTiles.Insert(0, PlayerTile - new Vector2(1, 0));
                 }
 
-                Vector2 petTile = tryTiles.Find(tile => PathFinder.IsPassable(tile, pet));
-                //Log("Player loc: " + new Vector2(Game1.player.getTileX(), Game1.player.getTileY()) + ", horse: " + (Game1.player.isRidingHorse() ? new Vector2(Game1.player.mount.getTileX(), Game1.player.mount.getTileY()).ToString() : ""));
-                if (petTile != null)
+                if (tryTiles.Exists(tile => PathFinder.IsPassable(tile, pet)))
                 {
+                    Vector2 petTile = tryTiles.Find(tile => PathFinder.IsPassable(tile, pet));
                     WarpPet(e.NewLocation, petTile);
                     Log("Warped pet to " + petTile);
                 }
@@ -676,10 +812,41 @@ namespace PetInteraction
                 if (config.show_message_on_warp)
                     Game1.showGlobalMessage(Helper.Translation.Get("warp.todangerous", new { petname = GetPet().displayName }));
             }
-            else if (!e.NewLocation.isOutdoors && e.OldLocation.isOutdoors)
+            else if (!e.NewLocation.IsOutdoors && e.OldLocation.IsOutdoors)
             {
                 if (config.show_message_on_warp && !e.NewLocation.isFarmBuildingInterior() && !(e.NewLocation is FarmCave))
                     Game1.showGlobalMessage(Helper.Translation.Get("warp.waitingoutside", new { petname = GetPet().displayName }));
+            }
+            else if (config.getLocationSafe(Game1.currentLocation.Name))
+            {
+                // Unknown location, but the user configured it to count as safe. Maybe a mod's extra location?
+                List<Vector2> tryTiles = new List<Vector2>()
+                {
+                    Utility.recursiveFindOpenTileForCharacter(pet, e.NewLocation, PlayerTile, 10)
+                };
+                if (PlayerTile.X < 2)
+                {
+                    tryTiles.Insert(0, PlayerTile + new Vector2(1, 0));
+                }
+                if (PlayerTile.X > e.NewLocation.map.GetLayer("Back").LayerWidth - 2)
+                {
+                    tryTiles.Insert(0, PlayerTile + new Vector2(-1, 0));
+                }
+                if (PlayerTile.Y < 2)
+                {
+                    tryTiles.Insert(0, PlayerTile + new Vector2(0, 1));
+                }
+                if (PlayerTile.Y > e.NewLocation.map.GetLayer("Back").LayerHeight - 2)
+                {
+                    tryTiles.Insert(0, PlayerTile + new Vector2(0, -1));
+                }
+                Vector2? petTile = tryTiles.FirstOrDefault(tile => PathFinder.IsPassable(tile, pet));
+                if (petTile != null)
+                {
+                    WarpPet(e.NewLocation, petTile.Value);
+                    Log("Warped pet to " + petTile);
+                }
+                Monitor.Log("warped to unknown location configured as safe: " + Game1.currentLocation.Name, LogLevel.Trace);
             }
             else
             {
@@ -716,8 +883,7 @@ namespace PetInteraction
 
         private void WarpPetToFarm()
         {
-            Point p = Game1.getFarm().GetPetStartLocation();
-            WarpPet(Game1.getFarm(), new Vector2(p.X, p.Y));
+            WarpPetToFarmhouse(Game1.MasterPlayer);
         }
 
         private bool CanUpdatePet() => Context.IsWorldReady && Game1.currentLocation != null && Game1.player.hasPet() && GetPet() != null && Game1.activeClickableMenu == null && !Game1.eventUp;

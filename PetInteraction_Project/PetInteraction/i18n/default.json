@@ -1,4 +1,7 @@
 ﻿{
+    "config.follow_key.name": "Follow key",
+    "config.follow_key.tooltip": "If set, press this key to start or stop your pet following you, instead of the normal action button.",
+    "config.safe_mod_locations.header": "These locations are safe and your pet can follow you there:",
     "warp.todangerous": "{{petname}} cannot follow you since it's too dangerous here.",
     "warp.waitingoutside": "{{petname}} is waiting outside for you."
 }
